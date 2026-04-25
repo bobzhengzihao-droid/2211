@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>班级每日反馈表</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #4A6FA5;
+            --bg: #f0f3f7;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-light: #475569;
+            --border: #cbd5e1;
+            --shadow: 0 4px 12px rgba(0,0,0,0.05);
+            --radius: 16px;
+            --input-bg: #f8fafc;
+            --danger: #b91c1c;
+            --success: #047857;
+            --table-header-bg: #d9f0e1;
+            --table-header-text: #1e4620;
+            --table-border: #b8d4be;
+            --table-row-even: #f8fafc;
+            --nav-height: 64px;
+            --col1-width: 40px;
+            --col2-width: 80px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text);
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; padding-bottom: calc(var(--nav-height) + 20px);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container { width: 100%; max-width: 960px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+        .header {
+            background: var(--card-bg); border-radius: var(--radius); padding: 12px 16px;
+            box-shadow: var(--shadow); display: flex; align-items: center; justify-content: space-between;
+            border: 1px solid var(--border); flex-wrap: wrap; gap: 8px;
+        }
+        .class-selector { display: flex; align-items: center; gap: 8px; }
+        .class-name-display {
+            font-weight: 700; font-size: 1.1rem; color: var(--primary);
+            cursor: pointer; padding: 4px 8px; border-radius: 8px; background: #f1f5f9;
+            max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .btn {
+            background: var(--accent); color: white; border: none; padding: 8px 14px;
+            border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 4px; transition: 0.2s;
+            box-shadow: 0 2px 8px rgba(74,111,165,0.3); white-space: nowrap;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); box-shadow: none; }
+        .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 20px; }
+        .btn-xs { padding: 4px 10px; font-size: 12px; border-radius: 16px; background: #e2e8f0; color: var(--text); box-shadow: none; }
+        .card {
+            background: var(--card-bg); border-radius: var(--radius); padding: 16px;
+            box-shadow: var(--shadow); border: 1px solid var(--border);
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .card-title { font-size: 1.2rem; font-weight: 700; color: var(--primary); }
+        .nav-tabs {
+            display: flex; gap: 4px; background: rgba(255,255,255,0.95); border-radius: 40px;
+            padding: 4px; box-shadow: var(--shadow); border: 1px solid var(--border);
+            position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+            width: calc(100% - 32px); max-width: 500px; z-index: 20;
+        }
+        .nav-tab {
+            flex: 1; text-align: center; padding: 10px 4px; border-radius: 30px;
+            font-weight: 600; font-size: 13px; color: var(--text-light); cursor: pointer;
+            background: transparent; border: none; display: flex; flex-direction: column;
+            align-items: center; gap: 2px;
+        }
+        .nav-tab.active { background: var(--accent); color: white; }
+        .table-wrapper {
+            overflow: auto; border-radius: 12px; border: 1px solid var(--table-border);
+            max-height: 65vh; position: relative;
+        }
+        table {
+            width: 100%; border-collapse: collapse; font-size: 14px; background: white;
+        }
+        th {
+            background: var(--table-header-bg); color: var(--table-header-text);
+            font-weight: 700; padding: 10px 8px; text-align: center;
+            border: 1px solid var(--table-border); white-space: nowrap;
+            position: sticky; top: 0; z-index: 2;
+        }
+        td {
+            padding: 8px; text-align: center; border: 1px solid var(--table-border);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        /* 冻结第一列：序号 */
+        th:first-child, td:first-child {
+            position: sticky; left: 0; z-index: 3;
+            width: var(--col1-width); min-width: var(--col1-width);
+            background: white;
+        }
+        th:first-child { z-index: 5; background: var(--table-header-bg); }
+        /* 冻结第二列：姓名 */
+        th:nth-child(2), td:nth-child(2) {
+            position: sticky; left: var(--col1-width); z-index: 3;
+            width: var(--col2-width); min-width: var(--col2-width);
+            background: white;
+        }
+        th:nth-child(2) { z-index: 5; background: var(--table-header-bg); }
+        /* 斑马纹冻结列颜色匹配 */
+        tbody tr:nth-child(even) td:first-child,
+        tbody tr:nth-child(even) td:nth-child(2) {
+            background-color: var(--table-row-even);
+        }
+        tbody tr:nth-child(odd) td:first-child,
+        tbody tr:nth-child(odd) td:nth-child(2) {
+            background-color: #ffffff;
+        }
+        .cell-input {
+            width: 100%; min-width: 60px; border: 1px solid transparent; background: transparent;
+            padding: 4px; font-size: 13px; text-align: center; border-radius: 6px; outline: none;
+        }
+        .cell-input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 2px rgba(74,111,165,0.2); }
+        .save-indicator { font-size: 12px; color: var(--success); font-weight: 600; }
+        .empty-state { text-align: center; padding: 24px; color: var(--text-light); }
+        .th-input { width: 100%; border: none; background: transparent; font-weight: 700; text-align: center; color: inherit; font-size: inherit; outline: none; padding: 2px; }
+        .th-input:focus { background: rgba(255,255,255,0.6); border-radius: 4px; }
+        .date-chip {
+            background: var(--input-bg); padding: 8px 14px; border-radius: 20px;
+            font-weight: 600; font-size: 14px; border: 1.5px solid var(--border); cursor: pointer; transition: 0.2s;
+        }
+        .date-chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .date-chip-new { border-style: dashed; color: var(--accent); }
+        .color-input { width: 32px; height: 32px; border: none; padding: 0; cursor: pointer; vertical-align: middle; }
+        .style-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+    <div class="header">
+        <div class="class-selector">
+            <span>🏫</span>
+            <span class="class-name-display" id="currentClassName" onclick="switchView('classes')">未选择</span>
+            <button class="btn btn-xs" onclick="switchView('classes')">切换</button>
+        </div>
+        <div>
+            <button class="btn btn-sm btn-outline" onclick="exportAllData()">💾 备份</button>
+            <button class="btn btn-sm btn-outline" onclick="importAllDataPrompt()">📥 恢复</button>
+        </div>
+    </div>
+
+    <div id="view-classes" class="view">
+        <div class="card">
+            <div class="card-title">📚 班级管理</div>
+            <div style="display:flex; gap:8px;">
+                <input type="text" class="input" id="newClassName" placeholder="新班级名称" style="flex:1; padding:12px; border-radius:12px; border:1px solid var(--border);">
+                <button class="btn" onclick="addClass()">➕ 新建</button>
+            </div>
+            <div id="classListContainer" class="student-list"></div>
+        </div>
+    </div>
+
+    <div id="view-students" class="view" style="display:none;">
+        <div class="card">
+            <div class="card-title">👩‍🎓 学生名单</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input type="text" class="input" id="newStudentName" placeholder="输入姓名" style="flex:1; padding:12px; border-radius:12px; border:1px solid var(--border);">
+                <button class="btn" onclick="addStudent()">➕ 添加</button>
+                <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                    📥 导入Excel
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none;" onchange="importStudentsFromExcel(event)">
+                </label>
+            </div>
+            <div class="student-list" id="studentListContainer"></div>
+            <div style="font-size:13px; color:var(--text-light);">共 <span id="studentCount">0</span> 名学生</div>
+        </div>
+    </div>
+
+    <div id="view-feedback" class="view" style="display:none;">
+        <div class="card">
+            <div class="card-title">📝 每日反馈</div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span>当前日期：</span>
+                <input type="text" class="input" id="dateLabelInput" style="width:120px; padding:10px;" placeholder="如 Week1">
+                <button class="btn btn-sm" onclick="goToDate()">前往</button>
+                <button class="btn btn-sm btn-outline" onclick="createNewDate()">+ 新建</button>
+            </div>
+            <div class="date-selector" id="dateSelector" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div class="save-indicator" id="saveStatus">✅ 已自动保存</div>
+                <button class="btn btn-outline btn-sm" onclick="switchToFullTable()">📊 完整表格</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">🎨 表格样式</div>
+            <div class="style-row">
+                <span>表头背景:</span><input type="color" class="color-input" id="styleHeaderBg" onchange="applyStyleColor('headerBg', this.value)">
+                <span>表头文字:</span><input type="color" class="color-input" id="styleHeaderText" onchange="applyStyleColor('headerText', this.value)">
+                <span>边框:</span><input type="color" class="color-input" id="styleBorder" onchange="applyStyleColor('border', this.value)">
+                <span>斑马纹:</span><input type="color" class="color-input" id="styleRowEven" onchange="applyStyleColor('rowEven', this.value)">
+            </div>
+            <div class="style-row">
+                <span>行高 (px):</span>
+                <input type="number" class="input" id="styleRowHeight" min="30" max="80" style="width:70px;" onchange="applyRowHeight()">
+            </div>
+        </div>
+
+        <div class="card" style="padding:8px;">
+            <div style="margin-bottom:8px; font-weight:600;">列设置 (名称 / 宽度px)：</div>
+            <div id="columnEditor" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"></div>
+            <div class="table-wrapper">
+                <table id="feedbackTable">
+                    <thead id="feedbackTableHead"></thead>
+                    <tbody id="feedbackTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-fulltable" class="view" style="display:none;">
+        <div class="card">
+            <div class="card-title">📄 完整反馈表</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="switchView('feedback')">↩️ 返回</button>
+                <button class="btn btn-sm" onclick="printTable()">🖨️ 打印</button>
+                <button class="btn btn-sm" onclick="downloadCSV()">📥 CSV</button>
+                <button class="btn btn-sm" style="background:#047857;" onclick="exportStyledExcel()">📊 Excel</button>
+                <button class="btn btn-sm" style="background:#b45309;" onclick="exportAsImage()">🖼️ 导出图片</button>
+            </div>
+        </div>
+        <div class="card" style="padding:8px;">
+            <div class="table-wrapper" id="fullTableWrapper">
+                <div style="text-align:center; margin-bottom:10px;">
+                    <input type="text" id="fullTableTitleInput" style="font-size:1.3rem; font-weight:700; border:none; background:transparent; text-align:center; width:100%; color:var(--primary);" value="" placeholder="标题">
+                </div>
+                <table id="fullTable">
+                    <thead id="fullTableHead"></thead>
+                    <tbody id="fullTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="nav-tabs">
+    <button class="nav-tab" data-view="classes" onclick="switchView('classes')">🏫 班级</button>
+    <button class="nav-tab" data-view="students" onclick="switchView('students')">👥 学生</button>
+    <button class="nav-tab" data-view="feedback" onclick="switchView('feedback')">✏️ 反馈</button>
+    <button class="nav-tab" data-view="fulltable" onclick="switchToFullTable()">📋 总表</button>
+</div>
+
+<script>
+(function() {
+    const STORAGE_CLASSES = 'feedback_classes_v9';
+    const STORAGE_FEEDBACK = 'feedback_data_v9';
+    let currentClassId = null;
+    let currentDateLabel = 'Day1';
+    let saveTimer = null;
+
+    function defaultClasses() {
+        return [{
+            id: 'c1',
+            name: '一年级1班',
+            students: ['容俊岳','史贝晨','唐禄恒','唐瑞航','汪栎宸','胥瑾年','依依','黄梓乔','梅舒雯','张昱天','嘟嘟','龙钰栗','凌梓心','牟家锐','王沛霖','江成蹊','姚煜昕','小妤'],
+            columns: ['拼读词汇','绘本词汇','拼读拓展','小书童','抄写作业','入门测'],
+            columnWidths: [110,110,110,110,110,110],
+            rowHeight: 36,
+            tableColors: { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' }
+        }];
+    }
+
+    function loadClasses() { try { return JSON.parse(localStorage.getItem(STORAGE_CLASSES)) || defaultClasses(); } catch(e) { return defaultClasses(); } }
+    function saveClasses(classes) { localStorage.setItem(STORAGE_CLASSES, JSON.stringify(classes)); }
+    function loadFeedback() { try { return JSON.parse(localStorage.getItem(STORAGE_FEEDBACK)) || {}; } catch(e) { return {}; } }
+    function saveFeedback(fb) { localStorage.setItem(STORAGE_FEEDBACK, JSON.stringify(fb)); }
+    function getCurrentClass() { const classes = loadClasses(); return classes.find(c => c.id === currentClassId) || classes[0] || null; }
+    function feedbackKey(classId, dateLabel) { return `${classId}|${dateLabel}`; }
+
+    function migrateData() {
+        let classes = loadClasses(); let changed = false;
+        classes.forEach(c => {
+            if (!c.columns) { c.columns = ['拼读词汇','绘本词汇','拼读拓展','小书童','抄写作业','入门测']; changed = true; }
+            if (!c.columnWidths || c.columnWidths.length !== c.columns.length) {
+                c.columnWidths = c.columns.map(() => 110); changed = true;
+            }
+            if (!c.rowHeight) { c.rowHeight = 36; changed = true; }
+            if (!c.tableColors) {
+                c.tableColors = { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' };
+                changed = true;
+            }
+        });
+        if (changed) saveClasses(classes);
+        const fb = loadFeedback(); let fbChanged = false;
+        for (const key in fb) {
+            const records = fb[key];
+            if (Array.isArray(records) && records.length && records[0].values === undefined) {
+                const clsId = key.split('|')[0];
+                const cls = classes.find(c => c.id === clsId);
+                const cols = cls ? cls.columns : ['拼读词汇','绘本词汇','拼读拓展','小书童','抄写作业','入门测'];
+                records.forEach(r => { r.values = cols.map(col => r[col] || ''); });
+                fbChanged = true;
+            }
+        }
+        if (fbChanged) saveFeedback(fb);
+    }
+
+    function applyTableColors(cls) {
+        if (!cls || !cls.tableColors) return;
+        const root = document.documentElement.style;
+        root.setProperty('--table-header-bg', cls.tableColors.headerBg);
+        root.setProperty('--table-header-text', cls.tableColors.headerText);
+        root.setProperty('--table-border', cls.tableColors.border);
+        root.setProperty('--table-row-even', cls.tableColors.rowEven);
+    }
+
+    window.applyStyleColor = function(key, value) {
+        const cls = getCurrentClass(); if (!cls) return;
+        cls.tableColors[key] = value;
+        saveClasses(loadClasses().map(c => c.id === cls.id ? cls : c));
+        applyTableColors(cls);
+    };
+    window.applyRowHeight = function() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const val = parseInt(document.getElementById('styleRowHeight').value);
+        if (isNaN(val) || val < 20) return;
+        cls.rowHeight = val;
+        saveClasses(loadClasses().map(c => c.id === cls.id ? cls : c));
+        renderFeedbackTable(); renderFullTable();
+    };
+    function refreshStylePanel() {
+        const cls = getCurrentClass(); if (!cls) return;
+        document.getElementById('styleHeaderBg').value = cls.tableColors.headerBg;
+        document.getElementById('styleHeaderText').value = cls.tableColors.headerText;
+        document.getElementById('styleBorder').value = cls.tableColors.border;
+        document.getElementById('styleRowEven').value = cls.tableColors.rowEven;
+        document.getElementById('styleRowHeight').value = cls.rowHeight;
+    }
+    window.updateColumnWidth = function(index, newWidth) {
+        const cls = getCurrentClass(); if (!cls) return;
+        newWidth = parseInt(newWidth);
+        if (isNaN(newWidth) || newWidth < 50) newWidth = 100;
+        cls.columnWidths[index] = newWidth;
+        saveClasses(loadClasses().map(c => c.id === cls.id ? cls : c));
+        renderFeedbackTable();
+    };
+
+    function switchView(viewName) {
+        document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        const map = { 'classes':'view-classes', 'students':'view-students', 'feedback':'view-feedback', 'fulltable':'view-fulltable' };
+        const target = map[viewName];
+        if (target) {
+            document.getElementById(target).style.display = 'block';
+            const nav = document.querySelector(`.nav-tab[data-view="${viewName}"]`);
+            if (nav) nav.classList.add('active');
+            else if (viewName==='fulltable') document.querySelector('.nav-tab[data-view="fulltable"]')?.classList.add('active');
+        }
+        if (viewName==='classes') renderClassList();
+        else if (viewName==='students') renderStudentList();
+        else if (viewName==='feedback') { 
+            renderDateSelector(); renderColumnEditor(); renderFeedbackTable();
+            refreshStylePanel(); applyTableColors(getCurrentClass());
+        }
+        else if (viewName==='fulltable') renderFullTable();
+        updateCurrentClassDisplay();
+    }
+    window.switchView = switchView;
+    window.switchToFeedback = ()=> switchView('feedback');
+    window.switchToFullTable = ()=> switchView('fulltable');
+    function updateCurrentClassDisplay() {
+        const cls = getCurrentClass();
+        document.getElementById('currentClassName').textContent = cls ? cls.name : '未选择';
+    }
+
+    // ---------- 班级管理 ----------
+    function renderClassList() {
+        const classes = loadClasses();
+        const container = document.getElementById('classListContainer');
+        if (!classes.length) { container.innerHTML = '<div class="empty-state">暂无班级</div>'; return; }
+        container.innerHTML = classes.map(c => `
+            <div class="student-item" style="justify-content:space-between;">
+                <strong>${escapeHtml(c.name)}</strong>
+                <div style="display:flex; gap:4px;">
+                    <button class="btn btn-xs" onclick="selectClass('${c.id}')">✅</button>
+                    <button class="btn btn-xs" onclick="editClassName('${c.id}')">✏️</button>
+                    <button class="btn btn-xs" style="color:var(--danger);" onclick="deleteClass('${c.id}')">🗑️</button>
+                </div>
+            </div>
+        `).join('');
+    }
+    window.addClass = function() {
+        const name = document.getElementById('newClassName').value.trim();
+        if (!name) return alert('请输入班级名称');
+        const classes = loadClasses();
+        const newClass = {
+            id: 'c'+Date.now(), name, students: [],
+            columns: ['拼读词汇','绘本词汇','拼读拓展','小书童','抄写作业','入门测'],
+            columnWidths: [110,110,110,110,110,110],
+            rowHeight: 36,
+            tableColors: { headerBg: '#d9f0e1', headerText: '#1e4620', border: '#b8d4be', rowEven: '#f8fafc' }
+        };
+        classes.push(newClass);
+        saveClasses(classes);
+        document.getElementById('newClassName').value = '';
+        currentClassId = newClass.id;
+        renderClassList();
+        switchView('students');
+    };
+    window.selectClass = function(id) { currentClassId = id; switchView('students'); };
+    window.editClassName = function(id) {
+        const classes = loadClasses(); const cls = classes.find(c=>c.id===id); if (!cls) return;
+        const newName = prompt('新班级名称', cls.name);
+        if (newName && newName.trim()) { cls.name = newName.trim(); saveClasses(classes); renderClassList(); updateCurrentClassDisplay(); }
+    };
+    window.deleteClass = function(id) {
+        if (!confirm('删除该班级及其所有反馈？')) return;
+        let classes = loadClasses().filter(c=>c.id!==id); saveClasses(classes);
+        const fb = loadFeedback();
+        Object.keys(fb).forEach(key => { if (key.startsWith(id+'|')) delete fb[key]; });
+        saveFeedback(fb);
+        currentClassId = classes.length ? classes[0].id : null;
+        renderClassList();
+        if (currentClassId) switchView('students');
+        else switchView('classes');
+    };
+
+    // ---------- 学生管理 ----------
+    function renderStudentList() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const students = cls.students || [];
+        document.getElementById('studentCount').textContent = students.length;
+        const container = document.getElementById('studentListContainer');
+        if (!students.length) { container.innerHTML = '<div class="empty-state">无学生，可导入Excel</div>'; return; }
+        container.innerHTML = students.map((n,i)=>`
+            <div class="student-item"><span>${escapeHtml(n)}</span>
+            <div><button class="btn btn-xs" onclick="editStudentName(${i})">✏️</button>
+            <button class="btn btn-xs" style="color:var(--danger);" onclick="deleteStudent(${i})">🗑️</button></div></div>
+        `).join('');
+    }
+    window.addStudent = function() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const name = document.getElementById('newStudentName').value.trim();
+        if (!name) return alert('请输入姓名');
+        if (cls.students.includes(name)) return alert('已存在');
+        cls.students.push(name); updateClassStudents(cls);
+        document.getElementById('newStudentName').value = '';
+        renderStudentList();
+    };
+    window.deleteStudent = function(index) {
+        const cls = getCurrentClass(); if (!cls) return;
+        const name = cls.students[index];
+        if (!confirm(`删除 ${name}？`)) return;
+        cls.students.splice(index,1); updateClassStudents(cls); syncStudentDeletion(name); renderStudentList();
+    };
+    window.editStudentName = function(index) {
+        const cls = getCurrentClass(); if (!cls) return;
+        const old = cls.students[index];
+        const newName = prompt('新姓名', old);
+        if (!newName || !newName.trim() || newName.trim()===old) return;
+        const trimmed = newName.trim();
+        if (cls.students.includes(trimmed)) return alert('姓名重复');
+        cls.students[index] = trimmed; updateClassStudents(cls); renameInFeedback(old, trimmed); renderStudentList();
+    };
+    function updateClassStudents(cls) {
+        const classes = loadClasses(); const idx = classes.findIndex(c=>c.id===cls.id);
+        if (idx!==-1) { classes[idx].students = cls.students; saveClasses(classes); }
+    }
+    function syncStudentDeletion(name) {
+        const fb = loadFeedback();
+        for (const key in fb) if (key.startsWith(currentClassId+'|')) fb[key] = fb[key].filter(r=>r.name!==name);
+        saveFeedback(fb);
+    }
+    function renameInFeedback(oldName, newName) {
+        const fb = loadFeedback();
+        for (const key in fb) if (key.startsWith(currentClassId+'|')) fb[key].forEach(r=>{ if(r.name===oldName) r.name=newName; });
+        saveFeedback(fb);
+    }
+    window.importStudentsFromExcel = function(event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+                const sheet = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(sheet, {header:1});
+                const names = rows.map(r=>String(r[0]||'').trim()).filter(n=>n);
+                if (!names.length) return alert('未读取到姓名');
+                const cls = getCurrentClass(); if (!cls) return;
+                if (confirm('确定替换当前名单？点击取消则追加')) cls.students = names;
+                else { const exist = new Set(cls.students); names.forEach(n=>{ if(!exist.has(n)) cls.students.push(n); }); }
+                updateClassStudents(cls); renderStudentList();
+            } catch(ex) { alert('解析失败'); }
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    // ---------- 动态列 ----------
+    function renderColumnEditor() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const container = document.getElementById('columnEditor');
+        container.innerHTML = cls.columns.map((col, i) => `
+            <div style="display:flex; align-items:center; gap:4px; background:#f1f5f9; border-radius:20px; padding:4px 8px;">
+                <input class="th-input" style="width:70px;" value="${escapeHtml(col)}" onchange="updateColumnName(${i}, this.value)">
+                <input type="number" style="width:50px; border:1px solid #ccc; border-radius:6px; text-align:center; font-size:12px;" value="${cls.columnWidths[i]}" min="50" onchange="updateColumnWidth(${i}, this.value)" title="列宽(px)">
+                <button class="btn btn-xs" style="color:var(--danger);" onclick="deleteColumn(${i})">×</button>
+            </div>
+        `).join('') + `<button class="btn btn-xs" onclick="addColumn()">+ 添加列</button>`;
+    }
+    window.updateColumnName = function(index, newName) {
+        const cls = getCurrentClass(); if (!cls) return;
+        newName = newName.trim();
+        if (!newName || (cls.columns.includes(newName) && cls.columns[index]!==newName)) return alert('无效或重复列名');
+        cls.columns[index] = newName;
+        saveClasses(loadClasses().map(c=>c.id===cls.id?cls:c));
+        renderColumnEditor(); renderFeedbackTable();
+    };
+    window.addColumn = function() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const newCol = prompt('新列名称','新项目');
+        if (!newCol || !newCol.trim()) return;
+        const name = newCol.trim();
+        if (cls.columns.includes(name)) return alert('列名已存在');
+        cls.columns.push(name); cls.columnWidths.push(100);
+        const fb = loadFeedback();
+        for (const key in fb) if (key.startsWith(cls.id+'|')) fb[key].forEach(r=> r.values.push(''));
+        saveFeedback(fb);
+        saveClasses(loadClasses().map(c=>c.id===cls.id?cls:c));
+        renderColumnEditor(); renderFeedbackTable();
+    };
+    window.deleteColumn = function(index) {
+        const cls = getCurrentClass(); if (!cls) return;
+        if (cls.columns.length<=1) return alert('至少保留一列');
+        if (!confirm(`删除列“${cls.columns[index]}”？`)) return;
+        cls.columns.splice(index,1); cls.columnWidths.splice(index,1);
+        const fb = loadFeedback();
+        for (const key in fb) if (key.startsWith(cls.id+'|')) fb[key].forEach(r=> r.values.splice(index,1));
+        saveFeedback(fb);
+        saveClasses(loadClasses().map(c=>c.id===cls.id?cls:c));
+        renderColumnEditor(); renderFeedbackTable();
+    };
+
+    // ---------- 日期管理 ----------
+    function naturalSort(a,b) {
+        const regex = /(\d+)/g;
+        const aParts = a.split(regex).filter(Boolean);
+        const bParts = b.split(regex).filter(Boolean);
+        for (let i=0; i<Math.max(aParts.length,bParts.length); i++) {
+            const aVal = aParts[i] || ''; const bVal = bParts[i] || '';
+            const aNum = parseInt(aVal,10); const bNum = parseInt(bVal,10);
+            if (!isNaN(aNum) && !isNaN(bNum)) { if (aNum!==bNum) return aNum-bNum; }
+            else { if (aVal!==bVal) return aVal.localeCompare(bVal); }
+        }
+        return 0;
+    }
+    function getDateList() {
+        const fb = loadFeedback();
+        const dates = new Set();
+        for (const key in fb) if (key.startsWith(currentClassId+'|')) dates.add(key.split('|')[1]);
+        return Array.from(dates).sort(naturalSort);
+    }
+    function renderDateSelector() {
+        const dates = getDateList();
+        const container = document.getElementById('dateSelector');
+        container.innerHTML = dates.map(d => `<span class="date-chip ${d===currentDateLabel?'active':''}" onclick="selectDate('${d}')">${escapeHtml(d)}</span>`).join('');
+        document.getElementById('dateLabelInput').value = currentDateLabel;
+    }
+    window.selectDate = function(date) { currentDateLabel = date; renderDateSelector(); renderFeedbackTable(); };
+    window.goToDate = function() {
+        const input = document.getElementById('dateLabelInput').value.trim();
+        if (!input) return alert('请输入日期标签');
+        currentDateLabel = input;
+        const fb = loadFeedback();
+        const key = feedbackKey(currentClassId, currentDateLabel);
+        if (!fb[key]) {
+            const cls = getCurrentClass();
+            fb[key] = cls.students.map(name=>({ name, values: cls.columns.map(()=>'') }));
+            saveFeedback(fb);
+        }
+        renderDateSelector(); renderFeedbackTable();
+    };
+    window.createNewDate = function() {
+        const label = prompt('新日期标签', 'Day'+(getDateList().length+1));
+        if (!label || !label.trim()) return;
+        currentDateLabel = label.trim();
+        goToDate();
+    };
+
+    // ---------- 反馈表格 ----------
+    function getCurrentDayData() {
+        const cls = getCurrentClass(); if (!cls) return [];
+        const fb = loadFeedback();
+        const key = feedbackKey(currentClassId, currentDateLabel);
+        // 自动创建该日期的空白记录（基于当前学生名单和列）
+        if (!fb[key]) {
+            fb[key] = cls.students.map(name=>({ name, values: cls.columns.map(()=>'') }));
+            saveFeedback(fb);
+        } else {
+            const records = fb[key];
+            // 同步学生：添加缺失的学生，删除多余的学生
+            const studentNames = cls.students;
+            studentNames.forEach(name => {
+                if (!records.find(r=>r.name===name)) records.push({ name, values: cls.columns.map(()=>'') });
+            });
+            // 只保留当前名单中的学生
+            const trimmed = records.filter(r=>studentNames.includes(r.name));
+            // 确保每条记录的values长度与列数一致
+            trimmed.forEach(r=>{
+                while(r.values.length < cls.columns.length) r.values.push('');
+                if(r.values.length > cls.columns.length) r.values = r.values.slice(0, cls.columns.length);
+            });
+            // 按学生列表顺序排序
+            const order = {};
+            studentNames.forEach((n,i)=> order[n]=i);
+            trimmed.sort((a,b)=>(order[a.name]??99)-(order[b.name]??99));
+            fb[key] = trimmed;
+            saveFeedback(fb);
+        }
+        return fb[key];
+    }
+
+    function renderFeedbackTable() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const records = getCurrentDayData();
+        const columns = cls.columns; const widths = cls.columnWidths; const rowH = cls.rowHeight;
+        document.getElementById('feedbackTableHead').innerHTML = `<tr><th>序号</th><th>姓名</th>${columns.map((c,i)=>`<th style="min-width:${widths[i]}px;">${escapeHtml(c)}</th>`).join('')}</tr>`;
+        const tbody = document.getElementById('feedbackTableBody');
+        if (!records.length) {
+            tbody.innerHTML = '<tr><td colspan="'+(2+columns.length)+'" class="empty-state">无学生</td></tr>';
+            return;
+        }
+        tbody.innerHTML = records.map((r,idx)=>`
+            <tr style="height:${rowH}px;">
+                <td>${idx+1}</td><td>${escapeHtml(r.name)}</td>
+                ${r.values.map((v,i)=>`<td style="min-width:${widths[i]}px;"><input class="cell-input" data-row="${idx}" data-col="${i}" value="${escapeHtml(v)}"></td>`).join('')}
+            </tr>`).join('');
+        tbody.querySelectorAll('.cell-input').forEach(inp=> inp.addEventListener('input', debounceSave));
+        updateSaveStatus('✅ 已自动保存');
+    }
+
+    function collectTableData() {
+        const records = getCurrentDayData();
+        document.querySelectorAll('#feedbackTableBody .cell-input').forEach(inp=>{
+            const row = parseInt(inp.dataset.row);
+            const col = parseInt(inp.dataset.col);
+            if (records[row]) records[row].values[col] = inp.value.trim();
+        });
+        return records;
+    }
+    function saveCurrentDay() {
+        const fb = loadFeedback();
+        fb[feedbackKey(currentClassId, currentDateLabel)] = collectTableData();
+        saveFeedback(fb);
+    }
+    function debounceSave() {
+        updateSaveStatus('💾 保存中...');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(()=>{ saveCurrentDay(); updateSaveStatus('✅ 已自动保存'); }, 800);
+    }
+    function updateSaveStatus(text) { document.getElementById('saveStatus').textContent = text; }
+
+    function renderFullTable() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const records = getCurrentDayData();
+        const columns = cls.columns; const widths = cls.columnWidths; const rowH = cls.rowHeight;
+        document.getElementById('fullTableTitleInput').value = `${currentDateLabel} 学情反馈`;
+        document.getElementById('fullTableHead').innerHTML = `<tr><th>序号</th><th>姓名</th>${columns.map((c,i)=>`<th style="min-width:${widths[i]}px;">${escapeHtml(c)}</th>`).join('')}</tr>`;
+        const tbody = document.getElementById('fullTableBody');
+        if (!records.length) {
+            tbody.innerHTML = '<tr><td colspan="'+(2+columns.length)+'" class="empty-state">无数据</td></tr>';
+            return;
+        }
+        tbody.innerHTML = records.map((r,idx)=>`
+            <tr style="height:${rowH}px;"><td>${idx+1}</td><td>${escapeHtml(r.name)}</td>${r.values.map(v=>`<td>${escapeHtml(v)}</td>`).join('')}</tr>
+        `).join('');
+    }
+
+    function getFullTableTitle() { return document.getElementById('fullTableTitleInput')?.value || `${currentDateLabel} 学情反馈`; }
+
+    window.exportStyledExcel = function() {
+        const cls = getCurrentClass(); if (!cls) return;
+        const records = getCurrentDayData();
+        const columns = cls.columns;
+        const title = getFullTableTitle();
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
+        <style>body{font-family:Arial;padding:20px;text-align:center;}h2{text-align:center;}
+        table{border-collapse:collapse;width:100%;}th{background:${cls.tableColors.headerBg};color:${cls.tableColors.headerText};padding:10px;border:1px solid ${cls.tableColors.border};}
+        td{padding:8px;border:1px solid ${cls.tableColors.border};text-align:center;}tr:nth-child(even) td{background:${cls.tableColors.rowEven};}</style></head>
+        <body><h2>${title}</h2><table><thead><tr><th>序号</th><th>姓名</th>${columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${records.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td>${r.values.map(v=>`<td>${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
+        const blob = new Blob([html],{type:'application/vnd.ms-excel'});
+        const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${title}.xls`; document.body.appendChild(a); a.click(); a.remove();
+    };
+    window.downloadCSV = function() {
+        const records = getCurrentDayData(); if(!records.length) return;
+        const columns = getCurrentClass().columns;
+        let csv = '\uFEFF序号,姓名,'+columns.join(',')+'\n';
+        records.forEach((r,i)=> csv += [i+1, r.name, ...r.values].map(c=>typeof c==='string'&&(c.includes(',')||c.includes('"'))?`"${c.replace(/"/g,'""')}"`:c).join(',')+'\n');
+        const blob = new Blob([csv],{type:'text/csv'});
+        const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${currentDateLabel}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    };
+    window.printTable = function() { window.print(); };
+    window.exportAsImage = function() {
+        const wrapper = document.getElementById('fullTableWrapper');
+        const table = document.getElementById('fullTable');
+        const origT = table.getAttribute('style') || '';
+        const origW = wrapper.getAttribute('style') || '';
+        table.style.minWidth = 'auto'; table.style.width = 'auto';
+        wrapper.style.overflowX = 'visible'; wrapper.style.maxHeight = 'none'; wrapper.style.overflowY = 'visible';
+        html2canvas(wrapper, { scale:2, backgroundColor:'#ffffff', windowWidth: table.scrollWidth+40, windowHeight: table.scrollHeight+100 }).then(canvas => {
+            table.setAttribute('style', origT); wrapper.setAttribute('style', origW);
+            canvas.toBlob(blob => {
+                const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+                a.download = getFullTableTitle()+'.png'; document.body.appendChild(a); a.click(); a.remove();
+            });
+        });
+    };
+    window.exportAllData = function() {
+        const data = { classes: loadClasses(), feedback: loadFeedback() };
+        const blob = new Blob([JSON.stringify(data)],{type:'application/json'});
+        const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='全部数据备份.json'; document.body.appendChild(a); a.click(); a.remove();
+    };
+    window.importAllDataPrompt = function() {
+        const inp = document.createElement('input'); inp.type='file'; inp.accept='.json';
+        inp.onchange = e => {
+            const file = e.target.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if(data.classes && data.feedback && confirm('覆盖当前数据？')) { saveClasses(data.classes); saveFeedback(data.feedback); alert('已导入'); location.reload(); }
+                } catch(ex) { alert('文件错误'); }
+            };
+            reader.readAsText(file);
+        };
+        inp.click();
+    };
+    function escapeHtml(text) { const d=document.createElement('div'); d.textContent=text; return d.innerHTML; }
+
+    // 初始化：默认进入班级页面
+    window.addEventListener('DOMContentLoaded', ()=>{
+        migrateData();
+        let classes = loadClasses();
+        if (!classes.length) saveClasses(defaultClasses());
+        const cls = classes[0]; currentClassId = cls.id;
+        applyTableColors(cls);
+        const dates = getDateList();
+        currentDateLabel = dates.length ? dates[0] : 'Day1';
+        switchView('classes');
+        updateCurrentClassDisplay();
+    });
+})();
+</script>
+</body>
+</html>
